@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceExpense — ثبت هوشمند هزینه با ویس</title>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-outer: #030712;
+      --bg-app: #0B1120;
+      --bg-surface: rgba(30, 41, 59, 0.58);
+      --bg-surface-solid: #131C31;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-light: rgba(255, 255, 255, 0.08);
+      --emerald: #10B981;
+      --emerald-glow: rgba(16, 185, 129, 0.35);
+      --amber: #F59E0B;
+      --amber-glow: rgba(245, 158, 11, 0.3);
+      --cyan: #06B6D4;
+      --rose: #F43F5E;
+      --purple: #A855F7;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.12), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(245, 158, 11, 0.08), transparent 40%),
+        var(--bg-outer);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* قاب گوشی مدرن */
+    .phone-frame {
+      width: 100%;
+      max-width: 412px;
+      height: 850px;
+      max-height: 94vh;
+      background: var(--bg-app);
+      border-radius: 44px;
+      border: 6px solid #1E293B;
+      box-shadow:
+        0 40px 100px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 0 40px rgba(16, 185, 129, 0.03);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* نورهای پس‌زمینه داخل اپ */
+    .ambient-top {
+      position: absolute;
+      top: -90px;
+      right: -70px;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.22), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .ambient-mid {
+      position: absolute;
+      top: 280px;
+      left: -90px;
+      width: 240px;
+      height: 240px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.11), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* استاتوس بار و ناچ */
+    .status-bar {
+      position: relative;
+      z-index: 5;
+      padding: 14px 26px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .notch {
+      width: 96px;
+      height: 24px;
+      background: #020617;
+      border-radius: 99px;
+      margin: 0 auto;
+    }
+
+    /* هدر اپ */
+    .app-header {
+      position: relative;
+      z-index: 5;
+      padding: 8px 22px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #10B981, #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px var(--emerald-glow);
+      color: #020617;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--emerald);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      transition: all 0.2s ease;
+    }
+    .icon-btn:hover {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--emerald);
+    }
+
+    /* محتوای اسکرول‌شونده */
+    .scroll-content {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 20px 135px;
+      scrollbar-width: none;
+    }
+    .scroll-content::-webkit-scrollbar { display: none; }
+
+    /* کارت مجموع هزینه ماهانه */
+    .hero-card {
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.16) 0%, rgba(15, 23, 42, 0.85) 65%);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 26px;
+      padding: 20px 22px;
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      margin-bottom: 16px;
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .hero-label {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .month-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .hero-amount {
+      font-size: 31px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .hero-amount span.unit {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--emerald);
+    }
+    .hero-stats {
+      display: flex;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .stat-mini {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    .stat-mini-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 2px;
+    }
+    .stat-mini-val {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* کارت نمودار دونات */
+    .chart-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 18px;
+      backdrop-filter: blur(14px);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .donut-wrap {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      flex-shrink: 0;
+    }
+    .donut-svg {
+      width: 118px;
+      height: 118px;
+      transform: rotate(-90deg);
+    }
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .donut-count {
+      font-size: 18px;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.1;
+    }
+    .donut-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .legend-list {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #CBD5E1;
+      font-weight: 600;
+    }
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+    }
+    .legend-pct {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* لیست تراکنش‌ها */
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 0 4px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .section-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tx-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+      transition: transform 0.2s ease, border-color 0.2s ease, opacity 0.25s ease;
+      animation: fadeSlideUp 0.3s ease;
+    }
+    .tx-card:hover {
+      border-color: rgba(148, 163, 184, 0.3);
+      transform: translateY(-1px);
+    }
+    .tx-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .tx-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .tx-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #F8FAFC;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tx-badge {
+      font-size: 10px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #CBD5E1;
+    }
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tx-amount {
+      font-size: 14px;
+      font-weight: 800;
+      color: #F8FAFC;
+      text-align: left;
+    }
+    .tx-amount small {
+      display: block;
+      font-size: 9px;
+      font-weight: 500;
+      color: var(--text-dim);
+    }
+    .tx-del {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      border: none;
+      background: rgba(244, 63, 94, 0.1);
+      color: #FB7185;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.7;
+      transition: all 0.2s;
+    }
+    .tx-del:hover {
+      opacity: 1;
+      background: rgba(244, 63, 94, 0.22);
+    }
+
+    /* نوار پایین (ورودی متن + دکمه میکروفون) */
+    .bottom-dock {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 15;
+      padding: 14px 18px 22px;
+      background: linear-gradient(180deg, rgba(11, 17, 32, 0) 0%, rgba(11, 17, 32, 0.94) 28%, #0B1120 100%);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .text-input-box {
+      flex: 1;
+      height: 54px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 20px;
+      padding: 0 14px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(18px);
+      transition: border-color 0.2s;
+    }
+    .text-input-box:focus-within {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    }
+    .text-input-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 13px;
+    }
+    .text-input-box input::placeholder { color: var(--text-dim); }
+    .send-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      border: none;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--emerald);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .send-btn:hover {
+      background: var(--emerald);
+      color: #020617;
+    }
+
+    /* دکمه بزرگ میکروفون */
+    .mic-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 22px;
+      border: none;
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: #020617;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 28px var(--emerald-glow);
+      position: relative;
+      flex-shrink: 0;
+      transition: transform 0.18s ease, box-shadow 0.2s ease;
+    }
+    .mic-btn:hover {
+      transform: scale(1.04);
+      box-shadow: 0 14px 34px rgba(16, 185, 129, 0.5);
+    }
+    .mic-btn:active { transform: scale(0.95); }
+
+    /* پنل ضبط زنده ویس */
+    .recording-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: 58px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(16, 185, 129, 0.55);
+      border-radius: 22px;
+      padding: 0 14px;
+      backdrop-filter: blur(18px);
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.25);
+    }
+    .recording-bar.active { display: flex; }
+    .rec-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rec-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--rose);
+      animation: blink 1s infinite;
+    }
+    .rec-timer {
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      min-width: 40px;
+    }
+    .waveform {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 26px;
+    }
+    .wave-bar {
+      width: 3.5px;
+      border-radius: 99px;
+      background: var(--emerald);
+      animation: wave 0.8s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(6) { animation-delay: 0.25s; }
+    .wave-bar:nth-child(7) { animation-delay: 0.05s; }
+    .wave-bar:nth-child(8) { animation-delay: 0.35s; }
+
+    .rec-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .rec-cancel {
+      background: rgba(244, 63, 94, 0.16);
+      color: #FB7185;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rec-send {
+      background: var(--emerald);
+      color: #020617;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* لودینگ پردازش صوت مستقیم توسط AI */
+    .ai-loading-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 58px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid rgba(245, 158, 11, 0.5);
+      border-radius: 22px;
+      color: #FCD34D;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 0 28px var(--amber-glow);
+    }
+    .ai-loading-pill.active { display: flex; }
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(245, 158, 11, 0.25);
+      border-top-color: var(--amber);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* Overlay و Bottom Sheetها (Review & Settings) */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: #0F172A;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 30px 30px 0 0;
+      padding: 14px 20px 26px;
+      transform: translateY(105%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      max-height: 78%;
+      overflow-y: auto;
+      box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .bottom-sheet.open { transform: translateY(0); }
+
+    .sheet-handle {
+      width: 42px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.35);
+      margin: 0 auto 16px;
+    }
+    .sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .sheet-title {
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ai-tag {
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+
+    .review-item {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .review-row {
+      display: flex;
+      gap: 8px;
+    }
+    .field-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 9px 12px;
+      color: #fff;
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 13px;
+      outline: none;
+    }
+    .field-input:focus { border-color: var(--emerald); }
+
+    .primary-btn {
+      width: 100%;
+      height: 50px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #10B981, #059669);
+      color: #020617;
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 8px;
+      box-shadow: 0 10px 24px var(--emerald-glow);
+    }
+
+    /* فرم تنظیمات */
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .provider-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .provider-tab {
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(30, 41, 59, 0.5);
+      color: var(--text-muted);
+      font-family: 'Vazirmatn', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .provider-tab.active {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+      color: #34D399;
+    }
+
+    /* Toast پیام وضعیت */
+    .toast {
+      position: absolute;
+      top: 66px;
+      left: 20px;
+      right: 20px;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #34D399;
+      padding: 11px 16px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      transform: translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    @keyframes wave {
+      0%, 100% { height: 6px; }
+      50% { height: 24px; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="phone-frame">
+    <div class="ambient-top"></div>
+    <div class="ambient-mid"></div>
+
+    <div class="toast" id="toast">هزینه‌ها با موفقیت ثبت شدند ✓</div>
+
+    <!-- نوار وضعیت -->
+    <div class="status-bar">
+      <span>۹:۴۱</span>
+      <div class="notch"></div>
+      <span style="direction:ltr;">5G • 92%</span>
+    </div>
+
+    <!-- هدر -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VoiceExpense</div>
+          <div class="brand-sub"><span class="live-dot"></span>پردازش مستقیم ویس با AI</div>
+        </div>
+      </div>
+
+      <button class="icon-btn" onclick="openSheet('settingsSheet')" title="تنظیمات API">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- بدنه اسکرول‌شونده -->
+    <main class="scroll-content">
+      <!-- کارت مجموع ماهانه -->
+      <section class="hero-card">
+        <div class="hero-top">
+          <span class="hero-label">مجموع هزینه‌های این ماه</span>
+          <span class="month-pill">آذر ۱۴۰۵</span>
+        </div>
+        <div class="hero-amount">
+          <span id="totalAmount">۰</span>
+          <span class="unit">تومان</span>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-mini">
+            <div class="stat-mini-label">خرج امروز</div>
+            <div class="stat-mini-val" id="todayAmount">۰ تومان</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-mini-label">بیشترین دسته</div>
+            <div class="stat-mini-val" id="topCategory" style="color:#FBBF24;">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- نمودار دونات دسته‌بندی‌ها -->
+      <section class="chart-card">
+        <div class="donut-wrap">
+          <svg class="donut-svg" viewBox="0 0 120 120" id="donutSvg">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14" />
+          </svg>
+          <div class="donut-center">
+            <div class="donut-count" id="txCount">۰</div>
+            <div class="donut-sub">تراکنش</div>
+          </div>
+        </div>
+        <div class="legend-list" id="legendList"></div>
+      </section>
+
+      <!-- لیست هزینه‌های اخیر -->
+      <div class="section-head">
+        <span class="section-title">تراکنش‌های اخیر</span>
+        <span class="section-hint">برای تست روی میکروفون بزن 🎙️</span>
+      </div>
+      <div class="tx-list" id="txList"></div>
+    </main>
+
+    <!-- نوار پایین (تایپ + میکروفون) -->
+    <div class="bottom-dock">
+      <!-- حالت عادی -->
+      <div class="input-row" id="normalInputRow">
+        <div class="text-input-box">
+          <input type="text" id="expenseTextInput" placeholder="مثلاً: ۲۵۰ تومن قهوه و ۴۰۰ تومن بنزین..." onkeydown="if(event.key==='Enter') handleTextSubmit()" />
+          <button class="send-btn" onclick="handleTextSubmit()" title="ارسال متن">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(180deg)">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+
+        <button class="mic-btn" onclick="startRecording()" title="ضبط ویس و ارسال مستقیم به AI">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- حالت در حال ضبط ویس -->
+      <div class="recording-bar" id="recordingBar">
+        <div class="rec-left">
+          <span class="rec-dot"></span>
+          <span class="rec-timer" id="recTimer">00:00</span>
+          <div class="waveform">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </div>
+        </div>
+        <div class="rec-actions">
+          <button class="rec-cancel" onclick="cancelRecording()">لغو</button>
+          <button class="rec-send" onclick="stopAndSendRecording()">ارسال به AI</button>
+        </div>
+      </div>
+
+      <!-- حالت در حال پردازش صوت توسط AI -->
+      <div class="ai-loading-pill" id="aiLoading">
+        <div class="spinner"></div>
+        <span>در حال ارسال مستقیم ویس به Gemini Flash...</span>
+      </div>
+    </div>
+
+    <!-- بک‌دراپ شیت‌ها -->
+    <div class="sheet-backdrop" id="backdrop" onclick="closeAllSheets()"></div>
+
+    <!-- شیت تایید و ویرایش خروجی AI -->
+    <div class="bottom-sheet" id="reviewSheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">
+          تایید هزینه‌های استخراج‌شده
+          <span class="ai-tag">Native Audio AI</span>
+        </div>
+      </div>
+      <div id="reviewContainer"></div>
+      <button class="primary-btn" onclick="confirmPendingExpenses()">ذخیره همه در دیتابیس ✓</button>
+    </div>
+
+    <!-- شیت تنظیمات API -->
+    <div class="bottom-sheet" id="settingsSheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div class="sheet-title">تنظیمات هوش مصنوعی</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">سرویس‌دهنده (پشتیبانی از ویس مستقیم)</label>
+        <div class="provider-tabs">
+          <div class="provider-tab active" onclick="selectProvider(this)">Gemini Direct</div>
+          <div class="provider-tab" onclick="selectProvider(this)">OpenRouter</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">مدل چندرسانه‌ای (Multimodal)</label>
+        <input class="field-input" style="direction:ltr; text-align:left;" value="gemini-2.5-flash" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">کلید API (ذخیره امن روی گوشی)</label>
+        <input class="field-input" type="password" style="direction:ltr; text-align:left;" value="AIzaSy************************" />
+      </div>
+      <button class="primary-btn" onclick="saveSettings()">ذخیره تنظیمات</button>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = {
+      'خوراک': { color: '#10B981', bg: 'rgba(16,185,129,0.16)', icon: '☕' },
+      'حمل‌ونقل': { color: '#F59E0B', bg: 'rgba(245,158,11,0.16)', icon: '⛽' },
+      'خرید': { color: '#06B6D4', bg: 'rgba(6,182,212,0.16)', icon: '🛍️' },
+      'قبوض و خانه': { color: '#A855F7', bg: 'rgba(168,85,247,0.16)', icon: '🏠' },
+      'سلامت': { color: '#F43F5E', bg: 'rgba(244,63,94,0.16)', icon: '💊' },
+      'تفریح': { color: '#3B82F6', bg: 'rgba(59,130,246,0.16)', icon: '🎬' },
+      'سایر': { color: '#94A3B8', bg: 'rgba(148,163,184,0.16)', icon: '📌' }
+    };
+
+    let expenses = [
+      { id: 1, title: 'ناهار رستوران', amount: 480000, category: 'خوراک', time: 'امروز • ۱۳:۲۰', isToday: true },
+      { id: 2, title: 'اسنپ تا دفتر', amount: 165000, category: 'حمل‌ونقل', time: 'امروز • ۰۹:۱۰', isToday: true },
+      { id: 3, title: 'خرید سوپرمارکت', amount: 720000, category: 'خرید', time: 'دیروز • ۱۹:۴۵', isToday: false },
+      { id: 4, title: 'شارژ اینترنت فیبر نوری', amount: 390000, category: 'قبوض و خانه', time: '۲ روز پیش', isToday: false }
+    ];
+
+    let pendingExpenses = [];
+    let recInterval = null;
+    let recSeconds = 0;
+
+    function faNum(n) {
+      return Number(n).toLocaleString('fa-IR');
+    }
+
+    function renderApp() {
+      const total = expenses.reduce((s, e) => s + e.amount, 0);
+      const today = expenses.filter(e => e.isToday).reduce((s, e) => s + e.amount, 0);
+
+      document.getElementById('totalAmount').textContent = faNum(total);
+      document.getElementById('todayAmount').textContent = faNum(today) + ' تومان';
+      document.getElementById('txCount').textContent = faNum(expenses.length);
+
+      // محاسبه دسته‌بندی‌ها
+      const catTotals = {};
+      expenses.forEach(e => {
+        catTotals[e.category] = (catTotals[e.category] || 0) + e.amount;
+      });
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      document.getElementById('topCategory').textContent = sortedCats.length ? sortedCats[0][0] : '—';
+
+      // رسم نمودار دونات SVG
+      const svg = document.getElementById('donutSvg');
+      const r = 46;
+      const circumference = 2 * Math.PI * r;
+      let offset = 0;
+      let circlesHtml = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14" />`;
+
+      sortedCats.forEach(([cat, val]) => {
+        const pct = total > 0 ? val / total : 0;
+        const dash = pct * circumference;
+        const color = (CATEGORIES[cat] || CATEGORIES['سایر']).color;
+        circlesHtml += `
+          <circle cx="60" cy="60" r="${r}" fill="none"
+            stroke="${color}" stroke-width="14"
+            stroke-dasharray="${Math.max(0, dash - 3)} ${circumference}"
+            stroke-dashoffset="${-offset}"
+            stroke-linecap="round" />
+        `;
+        offset += dash;
+      });
+      svg.innerHTML = circlesHtml;
+
+      // رندر راهنمای نمودار
+      const legend = document.getElementById('legendList');
+      legend.innerHTML = sortedCats.slice(0, 4).map(([cat, val]) => {
+        const pct = Math.round((val / total) * 100);
+        const color = (CATEGORIES[cat] || CATEGORIES['سایر']).color;
+        return `
+          <div class="legend-item">
+            <div class="legend-left">
+              <span class="legend-dot" style="background:${color}"></span>
+              <span>${cat}</span>
+            </div>
+            <span class="legend-pct">${faNum(pct)}٪</span>
+          </div>
+        `;
+      }).join('');
+
+      // رندر لیست تراکنش‌ها
+      const list = document.getElementById('txList');
+      list.innerHTML = expenses.map(e => {
+        const meta = CATEGORIES[e.category] || CATEGORIES['سایر'];
+        return `
+          <div class="tx-card">
+            <div class="tx-icon" style="background:${meta.bg}">${meta.icon}</div>
+            <div class="tx-info">
+              <div class="tx-title">${e.title}</div>
+              <div class="tx-meta">
+                <span class="tx-badge">${e.category}</span>
+                <span>${e.time}</span>
+              </div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amount">${faNum(e.amount)}<small>تومان</small></div>
+              <button class="tx-del" onclick="deleteExpense(${e.id})" title="حذف">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function deleteExpense(id) {
+      expenses = expenses.filter(e => e.id !== id);
+      renderApp();
+      showToast('تراکنش حذف شد');
+    }
+
+    // شبیه‌سازی ضبط ویس
+    function startRecording() {
+      document.getElementById('normalInputRow').style.display = 'none';
+      document.getElementById('recordingBar').classList.add('active');
+      recSeconds = 0;
+      document.getElementById('recTimer').textContent = '00:00';
+      recInterval = setInterval(() => {
+        recSeconds++;
+        const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+        const s = String(recSeconds % 60).padStart(2, '0');
+        document.getElementById('recTimer').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function cancelRecording() {
+      clearInterval(recInterval);
+      document.getElementById('recordingBar').classList.remove('active');
+      document.getElementById('normalInputRow').style.display = 'flex';
+    }
+
+    function stopAndSendRecording() {
+      clearInterval(recInterval);
+      document.getElementById('recordingBar').classList.remove('active');
+      document.getElementById('aiLoading').classList.add('active');
+
+      // شبیه‌سازی پاسخ JSON چندتایی از Gemini Flash
+      setTimeout(() => {
+        document.getElementById('aiLoading').classList.remove('active');
+        document.getElementById('normalInputRow').style.display = 'flex';
+        pendingExpenses = [
+          { title: 'قهوه لاته', amount: 250000, category: 'خوراک' },
+          { title: 'بنزین سوپر', amount: 400000, category: 'حمل‌ونقل' }
+        ];
+        openReviewSheet();
+      }, 1100);
+    }
+
+    function handleTextSubmit() {
+      const input = document.getElementById('expenseTextInput');
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      document.getElementById('normalInputRow').style.display = 'none';
+      document.getElementById('aiLoading').classList.add('active');
+
+      setTimeout(() => {
+        document.getElementById('aiLoading').classList.remove('active');
+        document.getElementById('normalInputRow').style.display = 'flex';
+        pendingExpenses = [
+          { title: val.slice(0, 22), amount: 300000, category: 'خوراک' }
+        ];
+        openReviewSheet();
+      }, 800);
+    }
+
+    function openReviewSheet() {
+      const container = document.getElementById('reviewContainer');
+      const catOptions = Object.keys(CATEGORIES);
+      container.innerHTML = pendingExpenses.map((item, idx) => `
+        <div class="review-item">
+          <input class="field-input" value="${item.title}" onchange="pendingExpenses[${idx}].title=this.value" />
+          <div class="review-row">
+            <input class="field-input" type="number" value="${item.amount}" onchange="pendingExpenses[${idx}].amount=Number(this.value)" />
+            <select class="field-input" onchange="pendingExpenses[${idx}].category=this.value">
+              ${catOptions.map(c => `<option value="${c}" ${c === item.category ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `).join('');
+      openSheet('reviewSheet');
+    }
+
+    function confirmPendingExpenses() {
+      const now = new Date();
+      const timeStr = `امروز • ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      pendingExpenses.forEach(item => {
+        if (item.title && item.amount > 0) {
+          expenses.unshift({
+            id: Date.now() + Math.random(),
+            title: item.title,
+            amount: item.amount,
+            category: item.category,
+            time: timeStr,
+            isToday: true
+          });
+        }
+      });
+      closeAllSheets();
+      renderApp();
+      showToast(`${faNum(pendingExpenses.length)} هزینه جدید ثبت شد ✓`);
+    }
+
+    function openSheet(id) {
+      document.getElementById('backdrop').classList.add('open');
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeAllSheets() {
+      document.getElementById('backdrop').classList.remove('open');
+      document.querySelectorAll('.bottom-sheet').forEach(s => s.classList.remove('open'));
+    }
+
+    function selectProvider(el) {
+      document.querySelectorAll('.provider-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function saveSettings() {
+      closeAllSheets();
+      showToast('تنظیمات API ذخیره شد ✓');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    renderApp();
+  </script>
+</body>
+</html>
