@@ -15,7 +15,7 @@ Run **after** Solution Architect deliverable. **Code only** — no architecture 
 - Implement per approved architecture spec
 - Follow `.agents/rules/` (especially `flutter-core`, `dart-standards`,
   `flutter-architecture`, `flutter-widgets`)
-- Register DI in `service_locator.dart`
+- Wire dependencies in `MultiProvider` inside `lib/main.dart`
 - Run `dart format` on changed files
 
 ## Do NOT
@@ -29,27 +29,25 @@ Run **after** Solution Architect deliverable. **Code only** — no architecture 
 
 ```
 - [ ] Create/modify files per architecture tree
-- [ ] Bloc: Event / State / Bloc with equatable (per-event status)
-- [ ] UseCase (optional) calls Repository interface — else Bloc → Repository
-- [ ] Repository impl in data layer
-- [ ] Wire DI in service_locator.dart
-- [ ] Add l10n keys to lib/l10n/app_en.arb (+ other locales if required)
+- [ ] Provider: ChangeNotifier in presentation/providers/ calling Repository
+- [ ] Repository contract (Result<T>) in domain/repositories/
+- [ ] Repository impl & manual Model mapping in data/
+- [ ] Wire dependencies in MultiProvider (lib/main.dart)
 - [ ] Handle loading / error / empty UI states via `lib/core/widgets/` when shared
 - [ ] No duplicated TextField/Button styling — reuse or add `App*` in core/widgets
-- [ ] No print — use the `logger` package
+- [ ] No print — use structured logging or clean error propagation
 ```
 
-## Foveo Patterns
+## Project Patterns
 
 ```dart
-// UseCase (optional layer)
-class GetXUseCase implements UseCase<XEntity, Params> { … }
+// Repository returns Result<T>
+Future<Result<List<Expense>>> getExpenses();
 
-// Repository returns Either (fpdart)
-Future<Either<Failure, XEntity>> getX(Params params);
-
-// Bloc
-on<Event>(_handler, transformer: …);
+// ChangeNotifier Provider
+class ExpenseProvider extends ChangeNotifier {
+  Future<void> loadExpenses() async { ... notifyListeners(); }
+}
 ```
 
 - Line length ≤ 80 chars.
@@ -61,7 +59,6 @@ on<Event>(_handler, transformer: …);
 Stop and report — do not improvise architecture:
 
 - Missing API contract
-- Conflict with existing `lib/src/` legacy code
 - New third-party dependency needed
 
 ## Hand Off

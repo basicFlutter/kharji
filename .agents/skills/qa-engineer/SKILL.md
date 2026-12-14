@@ -29,14 +29,14 @@ code changes (test files only unless fixing testability gaps).
 
 | Layer | Location | Tools |
 |-------|----------|-------|
-| Unit | `test/features/<feature>/` | `test`, `bloc_test`, fakes (`mocktail` only when needed) |
+| Unit | `test/` | `flutter_test`, hand-written fakes |
 | Widget | `test/features/<feature>/` | `flutter_test` |
 | Integration | `integration_test/` | `integration_test` SDK |
 
 ## Unit Test Targets
 
-- Blocs (`bloc_test` with a **fake repository** — never `locator()`)
-- Repositories (fake data sources; verify `Either` + model → entity)
+- `ChangeNotifier` Providers (`flutter_test` with a **fake repository**)
+- Repositories (fake data sources; verify `Result<T>` + model → entity)
 - UseCases when present (fake repository)
 - Pure domain logic / entities
 
@@ -60,30 +60,24 @@ code changes (test files only unless fixing testability gaps).
 flutter test test/features/…
 ```
 
-## Bloc Test Pattern
+## Provider Test Pattern
 
-Assert the **specific per-event status field** with `having` — not the whole
-state, and not a generic `Success`. See `flutter-testing.mdc` for full rules.
+Test `ChangeNotifier` state transitions and computed getters directly with a
+fake repository:
 
 ```dart
-blocTest<MyBloc, MyState>(
-  'emits [Loading, Completed] when GetX succeeds',
-  build: () => MyBloc(repository: fakeRepo),
-  act: (bloc) => bloc.add(GetX()),
-  expect: () => [
-    isA<MyState>().having((s) => s.getXStatus, 'getXStatus',
-        isA<GetXLoading>()),
-    isA<MyState>().having((s) => s.getXStatus, 'getXStatus',
-        isA<GetXCompleted>()),
-  ],
+final provider = ExpenseProvider(
+  expenseRepository: fakeRepo,
+  nowProvider: () => DateTime(2026, 12, 13, 14, 0),
 );
+await provider.loadExpenses();
+expect(provider.monthlyTotal, 550000);
 ```
 
 ## Rules
 
-- Prefer fakes/stubs over mocks; inject via constructor, never `locator()`.
-- Assert specific `{{Action}}Loading` / `{{Action}}Completed` / `{{Action}}Error`
-  status subclasses — never a generic whole-state equality.
+- Prefer fakes/stubs over mocks; inject via constructor.
+- Verify both `Success` and `Error` (`Failure`) paths.
 - Tests must be deterministic — no real network.
 - Do not change feature behavior unless fixing a verified bug.
 - Every fixed bug ships with a regression test that **fails before** the fix

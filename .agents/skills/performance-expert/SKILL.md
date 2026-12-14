@@ -14,14 +14,14 @@ features: streaming, camera, lists, video playback.
 ## Audit Areas
 
 ### Widget Rebuilds
-- [ ] Unnecessary `setState` / bloc emissions
+- [ ] Unnecessary `setState` / `notifyListeners()` calls
 - [ ] Missing `const` constructors
-- [ ] `BlocBuilder` `buildWhen` / `BlocSelector` for granular rebuilds
+- [ ] `Selector` / scoped `Consumer` for granular rebuilds
 - [ ] `RepaintBoundary` around heavy paint subtrees (video, waveforms)
 
 ### Memory
 - [ ] Controllers disposed (`TextEditingController`, `ScrollController`)
-- [ ] Bloc `close()` cancels subscriptions
+- [ ] `ChangeNotifier.dispose()` cancels timers/streams
 - [ ] Image/video players released on navigation pop
 - [ ] No retained references to `BuildContext` after async gaps
 

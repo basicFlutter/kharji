@@ -21,9 +21,9 @@ explanation is a guess, not a fix.
 1. **Reproduce.** Find the smallest, reliable way to trigger the bug (steps,
    input, device, flavor). If it cannot be reproduced, gather logs first.
 2. **Isolate.** Narrow the layer using the data flow:
-   `Widget → Bloc → Repository → DataSource → API / Local`.
+   `Widget → ChangeNotifier Provider → Repository → DataSource → API / Local`.
 3. **Trace evidence.** Read the actual state/values — do not assume.
-   - BLoC: log event → status transitions; check `isClosed` after `await`.
+   - Provider: check state mutations, `notifyListeners()`, and `mounted` after `await`.
    - UI: `mounted` after async gaps; `buildWhen` / `listenWhen` scope.
    - Data: raw JSON vs model mapping; `Either` `Left` failures.
 4. **Hypothesize + test one change at a time.** Confirm or reject before the
@@ -43,7 +43,7 @@ explanation is a guess, not a fix.
 
 | Symptom | Usual cause |
 |---------|-------------|
-| State not updating | Emitting same object / `Equatable` `props` missing field |
+| State not updating | Missing `notifyListeners()` or `lazy: true` provider not initialized at startup |
 | "emit after close" | Missing `isClosed` check after `await` |
 | `setState after dispose` | Missing `mounted` check post-async |
 | Jank on scroll | Heavy work in `build()`, no `const`, missing `ListView.builder` |

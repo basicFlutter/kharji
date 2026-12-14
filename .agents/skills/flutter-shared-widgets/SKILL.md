@@ -114,7 +114,7 @@ flutter analyze lib/core/widgets lib/features
 - Wrapping Material once per feature with different names (`LoginButton`,
   `SignupButton`) when params would suffice
 - Hard-coded colors / font sizes inside core widgets
-- Putting BLoC / repository / feature imports into `core/widgets/`
+- Putting Provider / repository / feature imports into `core/widgets/`
 
 ## Hand off
 

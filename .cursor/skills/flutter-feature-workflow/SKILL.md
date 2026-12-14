@@ -119,7 +119,6 @@ See `docs/cursor-workflow-guide.md#بازنویسی-feature-موجود` for full
 
 - Rules: `.cursor/rules/flutter-*.mdc`
 - Features: `lib/features/<name>/`
-- Legacy: `lib/src/`
-- DI: `lib/core/service_locator.dart`
+- DI / Composition Root: `lib/main.dart` (`MultiProvider`)
 - Version: `pubspec.yaml`
 - Docs: `docs/features/`, `docs/adr/`, `docs/releases/` (see `docs/README.md`)

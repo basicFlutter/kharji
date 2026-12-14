@@ -17,8 +17,8 @@ rewrite the feature unless asked.
 ### SOLID & Architecture
 - [ ] Single responsibility per class/file
 - [ ] Domain does not import Flutter/material
-- [ ] Repository pattern respected; no direct API calls from UI/Bloc
-- [ ] DI via constructor / get_it, not service locators in widgets
+- [ ] Repository pattern respected; no direct API/DB calls from UI/Provider
+- [ ] DI via constructor / `MultiProvider`, not global singletons in widgets
 
 ### Clean Code & Naming
 - [ ] Meaningful names; no unexplained abbreviations
@@ -39,8 +39,8 @@ rewrite the feature unless asked.
 
 ### Bugs
 - [ ] Null-safety sound; no unnecessary `!`
-- [ ] Async gaps handled (`mounted` checks, bloc `isClosed`)
-- [ ] Race conditions in bloc event handling
+- [ ] Async gaps handled (`mounted` checks after `await`)
+- [ ] Race conditions or stale state in concurrent async provider calls
 - [ ] Bug fixes include a regression test (see `qa-engineer` / `debugger`)
 
 ## Output Template

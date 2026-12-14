@@ -1,6 +1,3 @@
----
-trigger: always_on
----
 # Flutter Architecture
 
 ## Principles
@@ -10,66 +7,49 @@ trigger: always_on
    `data` → `domain` only. `presentation` → `domain` (+ `core`).
 2. **Feature-first** — each feature is self-contained under
    `features/{{feature}}/`. Shared code lives in `core/`.
-3. **Unidirectional flow** — UI dispatches events; BLoC emits immutable
-   state; UI reacts. No business logic in widgets.
-4. **Fail explicitly** — repositories return `Either<Failure, T>`; never
-   throw to the UI layer.
-5. **Test at boundaries** — fake repositories for BLoC tests; fake data
-   sources for repository tests.
+3. **Unidirectional flow** — UI calls `ChangeNotifier` provider methods;
+   provider updates state and calls `notifyListeners()`; UI reacts via
+   `context.watch` / `Selector`. No business logic or SQL/HTTP in widgets.
+4. **Fail explicitly** — repositories return `Result<T>` (`Success` / `Error`
+   with `Failure`); never throw raw exceptions to the UI layer.
+5. **Test at boundaries** — fake repositories for provider & widget tests;
+   fake HTTP/DB gateways for data tests.
 
 ## Project Structure
 
 ```
 lib/
 ├── core/
-│   ├── bloc/              # App-wide BLoCs (locale, theme, …)
-│   ├── config/
-│   ├── constants/
-│   ├── error/             # Failure, ErrorHandler
-│   ├── firebase/
-│   ├── navigation/
-│   ├── network/           # Dio, interceptors
-│   ├── storage/
-│   ├── theme/
-│   ├── widgets/           # App-wide UI primitives (AppButton, …)
-│   └── utils/extensions/
+│   ├── error/             # Failure, Result<T> (Success / Error)
+│   ├── theme/             # AppColors, AppTheme
+│   ├── utils/             # PersianFormatter, helpers
+│   └── widgets/           # App-wide UI primitives (AppGlassCard, …)
 ├── features/
 │   └── {{feature}}/
 │       ├── data/
 │       │   ├── datasources/
-│       │   │   ├── remote/api_provider.dart
-│       │   │   └── local/local_provider.dart
+│       │   │   ├── local/
+│       │   │   └── remote/
 │       │   ├── models/
 │       │   └── repositories/repository_impl.dart
 │       ├── domain/
 │       │   ├── entities/
-│       │   ├── params/            # Input DTOs for write ops
-│       │   ├── repositories/      # Abstract contracts
-│       │   └── usecases/          # Optional; see below
+│       │   └── repositories/      # Abstract contracts
 │       └── presentation/
-│           ├── manager/           # BLoC layer (fixed name)
-│           │   ├── {{feature}}_bloc.dart
-│           │   ├── {{feature}}_event.dart   # part
-│           │   ├── {{feature}}_state.dart   # part
-│           │   └── status/
 │           ├── pages/
+│           ├── providers/         # ChangeNotifier state managers
 │           └── widgets/
-├── l10n/
-├── library.dart
-├── my_app.dart
-├── main_dev.dart
-├── main_staging.dart
-└── main_prod.dart
+└── main.dart                      # MultiProvider composition root
 ```
 
 ## Layer Responsibilities
 
 | Layer | Owns | Must not |
 |-------|------|----------|
-| **Presentation** | Pages, widgets, BLoC, status | Call APIs, parse JSON |
-| **Domain** | Entities, params, contracts | Import Flutter, Dio, models |
-| **Data** | Models, providers, repo impl | Import widgets, BLoC |
-| **Core** | Infra shared by features | Feature-specific logic |
+| **Presentation** | Pages, widgets, `ChangeNotifier` providers | Call HTTP/SQLite directly, parse JSON |
+| **Domain** | Entities, repository contracts | Import `http`, `sqflite`, or `data/models/` |
+| **Data** | Models, datasources, repo impls | Import widgets or providers |
+| **Core** | Infra & shared UI primitives | Feature-specific business logic |
 
 ### Cross-feature imports
 
@@ -79,287 +59,139 @@ lib/
 
 ## Dependency Injection
 
-- BLoC and repositories receive dependencies via **constructor**.
-- `locator()` / `get_it` is used only at the **composition root** (page,
-  route, or `my_app.dart`) — never inside BLoC handlers.
-- Register interfaces (`FlashcardRepository`), bind implementations
-  (`FlashcardRepositoryImpl`) in DI setup.
+- Providers and repositories receive dependencies via **constructor**.
+- Wire concrete implementations at the **composition root** (`MultiProvider` in
+  `main.dart`), with optional constructor parameters on `VoiceExpenseApp` so
+  tests can inject fakes cleanly.
 
 ```dart
-// Page — composition root
-BlocProvider(
-  create: (_) => FlashcardBloc(
-    flashcardRepository: locator<FlashcardRepository>(),
-  )..add(GetDecks()),
-  child: const FlashcardPageContent(),
+// Composition root in main.dart
+MultiProvider(
+  providers: [
+    Provider<AiExpenseRepository>.value(value: aiRepo),
+    ChangeNotifierProvider(
+      lazy: false,
+      create: (_) => ExpenseProvider(expenseRepository: expenseRepo)
+        ..loadExpenses(),
+    ),
+  ],
+  child: const MaterialApp(...),
 );
 ```
+
+- Use `lazy: false` for providers that must load persisted state at startup
+  (such as `SettingsProvider` and `ExpenseProvider`).
 
 ## Domain Layer
 
 ### Entities vs models
 
-- **Entity** (`domain/entities/`) — pure business object, no `fromJson`.
-- **Model** (`data/models/`) — API shape; `fromJson` / `toJson`.
-- Map `Model → Entity` inside `repository_impl`, never in BLoC.
-
-### Params
-
-Group write-operation inputs in `domain/params/` (e.g.
-`CreateFlashcardParams`). Events reference params — not raw field lists.
+- **Entity** (`domain/entities/`) — pure business object, no JSON/SQLite code.
+- **Model** (`data/models/`) — API/DB shape; manual `fromAiJson`,
+  `fromDbMap`, `toDbMap` (no `build_runner`).
+- Map `Model → Entity` inside `repository_impl`, never in providers or UI.
 
 ### Repository contract
 
 ```dart
-abstract class FlashcardRepository {
-  Future<Either<Failure, FlashcardListResult>> getFlashcards({
-    int page = 1,
-    int limit = 10,
-    num? deckId,
-  });
+abstract class ExpenseRepository {
+  Future<Result<List<Expense>>> getExpenses();
+  Future<Result<List<Expense>>> addExpenses(List<Expense> expenses);
+  Future<Result<void>> deleteExpense(int id);
 }
 ```
 
-- One abstract class per feature in `domain/repositories/`.
-- Return `Either<Failure, T>` for all async operations.
-- Implementation catches exceptions and maps to `Failure` subclasses.
+- One abstract class per feature concern in `domain/repositories/`.
+- Return `Result<T>` (`Success<T>` / `Error<T>`) for all async operations.
+- Implementation catches exceptions and maps them to `Failure` subclasses.
 
-### Use cases (optional)
+## State Management — Provider (`ChangeNotifier`)
 
-Add `domain/usecases/` only when:
+Stack: `provider` (`ChangeNotifier`, `MultiProvider`, `context.watch`,
+`context.read`).
 
-- Logic is reused across multiple BLoCs, or
-- A single operation composes several repository calls, or
-- Unit testing business rules without BLoC is valuable.
-
-Otherwise BLoC → Repository directly is acceptable.
-
-## State Management — BLoC
-
-Stack: `bloc` + `flutter_bloc` + `equatable`.
-
-Do **not** use `ChangeNotifier`, `ValueNotifier`, or other state libs
+Do **not** introduce `flutter_bloc`, `riverpod`, `mobx`, or `build_runner`
 unless explicitly requested.
 
-### Choosing a state shape
+### Provider structure
 
-| Scenario | Pattern |
-|----------|---------|
-| Screen with **one** async load | Single sealed status on state (e.g. `PageStatus`) |
-| Screen with **2+ concurrent** async ops | **Per-event status** (default for this project) |
-| Form field focus, animation, scroll | Local `StatefulWidget` / `setState` |
-| App-wide locale, theme, auth session | `core/bloc/` |
+- One `ChangeNotifier` per cohesive state domain (e.g. `ExpenseProvider`,
+  `SettingsProvider`) in `presentation/providers/`.
+- Expose immutable views (`List.unmodifiable`) and computed getters
+  (`monthlyTotal`, `todayTotal`, `categoryTotals`, `topCategoryLabel`).
+- Track loading/error state explicitly (`isLoading`, `errorMessage`).
+- Ephemeral UI state (text controllers, recording timer, modal sheets) lives
+  in local `StatefulWidget` state.
 
-When in doubt and the screen has multiple independent API calls, use
-per-event status.
-
-### Per-event status (default)
-
-One file per async event in `manager/status/{{action}}_status.dart`.
-
-| Class | Purpose |
-|-------|---------|
-| `{{Action}}Init` | Idle / not yet started |
-| `{{Action}}Loading` | In flight |
-| `{{Action}}Completed` | Success + payload |
-| `{{Action}}Error` | `Failure` |
+### Provider method contract
 
 ```dart
-abstract class GetFlashcardsStatus extends Equatable {}
+Future<void> loadExpenses() async {
+  _isLoading = true;
+  _errorMessage = null;
+  notifyListeners();
 
-class GetFlashcardsInit extends GetFlashcardsStatus {
-  @override
-  List<Object?> get props => [];
-}
-
-class GetFlashcardsLoading extends GetFlashcardsStatus {
-  @override
-  List<Object?> get props => [];
-}
-
-class GetFlashcardsCompleted extends GetFlashcardsStatus {
-  final FlashcardListResult result;
-  const GetFlashcardsCompleted({required this.result});
-  @override
-  List<Object?> get props => [result];
-}
-
-class GetFlashcardsError extends GetFlashcardsStatus {
-  final Failure failure;
-  const GetFlashcardsError({required this.failure});
-  @override
-  List<Object?> get props => [failure];
-}
-```
-
-### Composite state
-
-- One `final` status field per async event.
-- `copyWith` with `new{{Action}}Status` naming convention.
-- `const` constructor; all fields `required`.
-- Factory `{{Feature}}State.initial()` or inline init in BLoC `super()`.
-
-### Events
-
-- `abstract class {{Feature}}Event extends Equatable`.
-- One class per action; `props` lists all fields.
-- Pass `Params` objects for writes; primitives/IDs for reads.
-- Sync-only events (reset, select tab) need no status file — reset the
-  target status to `Init`.
-
-### BLoC handler contract
-
-```dart
-Future<void> _onGetFlashcards(
-  GetFlashcards event,
-  Emitter<FlashcardState> emit,
-) async {
-  emit(state.copyWith(newGetFlashcardsStatus: GetFlashcardsLoading()));
-
-  final result = await _repository.getFlashcards(
-    page: event.page,
-    limit: event.limit,
-    deckId: event.deckId,
-  );
-
-  if (isClosed) return;
-
+  final result = await _expenseRepository.getExpenses();
   result.fold(
-    (failure) => emit(state.copyWith(
-      newGetFlashcardsStatus: GetFlashcardsError(failure: failure),
-    )),
-    (data) => emit(state.copyWith(
-      newGetFlashcardsStatus: GetFlashcardsCompleted(result: data),
-    )),
+    (failure) => _errorMessage = failure.message,
+    (items) => _expenses = List<Expense>.unmodifiable(items),
   );
+
+  _isLoading = false;
+  notifyListeners();
 }
 ```
 
-Handler rules:
+Rules:
 
-1. Emit `Loading` before every async call.
-2. Check `isClosed` after every `await` before emitting.
-3. Use `result.fold` — never `try/catch` in BLoC for repo errors.
-4. No `BuildContext`, navigation, or `SnackBar` inside BLoC.
-5. No direct API / Dio calls — always through repository.
-6. One `on<Event>(_handler)` registration per event in constructor.
-
-Side effects (navigation, token storage, analytics) belong in
-`BlocListener`, not in the handler.
+1. Reset `_errorMessage` before each async call.
+2. Use `result.fold(...)` — never `try/catch` in providers or widgets.
+3. No `BuildContext`, navigation, or `SnackBar` inside `ChangeNotifier`.
+4. No direct SQLite / HTTP calls — always through repository interfaces.
 
 ### UI consumption
 
-```dart
-BlocListener<FlashcardBloc, FlashcardState>(
-  listenWhen: (p, c) => p.createFlashcardStatus != c.createFlashcardStatus,
-  listener: (context, state) {
-    if (state.createFlashcardStatus is CreateFlashcardCompleted) {
-      Navigator.pop(context);
-    }
-  },
-  child: BlocBuilder<FlashcardBloc, FlashcardState>(
-    buildWhen: (p, c) =>
-        p.getDueCardsStatus != c.getDueCardsStatus ||
-        p.getDecksStatus != c.getDecksStatus,
-    builder: (context, state) { /* branch on status */ },
-  ),
-);
-```
-
-- `BlocProvider` at page root; `context.read` for dispatching events.
-- `buildWhen` / `listenWhen` scoped to changed status fields.
-- Branch with `is` / pattern matching; never compare string tags.
-- Errors: `ErrorHandler.getErrorMessage(failure)` for user text.
-- Loading: per-status `Loading` — avoid a global overlay unless UX
-  requires it.
-
-## Naming Conventions
-
-| Artifact | Pattern | Example |
-|----------|---------|---------|
-| BLoC | `{{feature}}_bloc.dart` | `flashcard_bloc.dart` |
-| Event class | Verb phrase | `GetFlashcards`, `CreateDeck` |
-| Status type | `{{Event}}Status` | `GetFlashcardsStatus` |
-| Status file | snake of event | `get_flashcards_status.dart` |
-| copyWith param | `new{{Event}}Status` | `newGetFlashcardsStatus` |
-| State field | camel of event | `getFlashcardsStatus` |
-| Repository impl | `{{feature}}_repository_impl.dart` | — |
-| Params | `{{action}}_params.dart` | `create_deck_params.dart` |
-
-## Data Flow
-
-```
-Widget → add(Event)
-           ↓
-        BLoC handler
-           ↓
-   Repository (abstract)
-           ↓
-   RepositoryImpl → DataSource → API / Local
-           ↓
-   Either<Failure, Entity>
-           ↓
-   emit(Status) → BlocBuilder / BlocListener
-```
+- Read state reactively with `context.watch<T>()` or `context.select(...)`.
+- Dispatch actions in callbacks with `context.read<T>()`.
+- Check `if (!mounted) return;` after every `await` in `StatefulWidget`
+  before calling `setState`, `Navigator`, or `ScaffoldMessenger`.
 
 ## Error Handling
 
-- Repositories return `Either<Failure, T>` via `fpdart`.
-- Define failures in `core/error/failures.dart`
-  (`ServerFailure`, `NetworkFailure`, `ValidationFailure`, …).
-- `repository_impl` catches `DioException` / parse errors → `Failure`.
+- Repositories return `Result<T>` (`Success<T>` / `Error<T>`).
+- Define failures in `core/error/failures.dart` (`DatabaseFailure`,
+  `NetworkFailure`, `ServerFailure`, `InvalidAiResponseFailure`,
+  `MissingApiKeyFailure`, `PermissionFailure`, `ShortAudioFailure`,
+  `ValidationFailure`).
 - UI never sees raw exceptions or HTTP status codes.
-- Retry actions re-dispatch the same event.
+- Network errors surface a clear Persian message with a retry action.
 
-## Routing
+## Navigation & Sheets
 
-- `go_router` for navigation, deep links, and web.
-- `redirect` for auth guards (login → intended route).
-- `Navigator` only for dialogs, bottom sheets, and ephemeral overlays.
-- Navigation triggered from `BlocListener`, not from BLoC.
-
-```dart
-MaterialApp.router(routerConfig: _router);
-```
+- Standard `Navigator` and `showModalBottomSheet` (e.g. `SettingsSheet.show`,
+  `ReviewExpensesSheet.show`) for modal flows.
 
 ## Serialization
 
-- `json_serializable` + `json_annotation`.
-- `@JsonSerializable(fieldRename: FieldRename.snake)` on data models.
-- Codegen: `dart run build_runner build --delete-conflicting-outputs`.
-
-## Logging
-
-Use the `logger` package (project standard) for structured logs. Inject a
-`Logger` instance rather than instantiating inside classes.
-
-```dart
-import 'package:logger/logger.dart';
-
-final logger = Logger();
-logger.e('request failed', error: e, stackTrace: s);
-```
+- Manual `fromDbMap` / `toDbMap` and `fromAiJson` / `parseAiResponseList` in
+  `data/models/`.
+- No `build_runner` or `json_serializable`.
 
 ## Testing
 
-Full conventions in `flutter-testing.mdc`. Summary:
+Full conventions in `flutter-testing.md`. Summary:
 
 | Layer | Tooling |
 |-------|---------|
-| BLoC | `bloc_test` + fake repository; assert per-event status |
-| Repository | Fake data source; verify `Either` + entity mapping |
-| Widget | `BlocProvider` + seeded state; cover Loading/Error/Empty |
-| Integration | `integration_test` for critical journeys only |
-
-Never use `locator()` in tests — inject fakes via constructor.
+| Provider | `flutter_test` + fake repository; verify state & computed totals |
+| Model / Formatter | Pure Dart unit tests in `test/` |
+| Widget | `VoiceExpenseApp` or `ChangeNotifierProvider` + fake repositories |
 
 ## Anti-Patterns (avoid)
 
-- Generic `isLoading` / `errorMessage` shared across unrelated events.
-- Importing `data/models/` from presentation or domain.
-- `try/catch` in widgets for API errors.
-- Mutating status objects after creation.
-- Business logic in `build()` or `copyWith`.
-- Multiple unrelated features in one BLoC.
-- Emitting after `await` without `isClosed` check.
-- Side effects (navigate, save token) inside BLoC handlers.
+- Importing `data/models/` from `presentation/` or `domain/`.
+- `try/catch` in widgets for API or database errors.
+- Mutating exposed lists in-place outside the provider.
+- Business logic or JSON parsing inside `build()`.
+- Using `BuildContext` or showing `SnackBar` inside a `ChangeNotifier`.
+- Calling `context.read` in `build()` or `context.watch` inside callbacks.
